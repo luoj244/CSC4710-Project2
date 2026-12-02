@@ -11,6 +11,9 @@ const pool = mysql.createPool({
   connectionLimit: 10,
   dateStrings: true,
   decimalNumbers: true,
+  // Local dev only: lets mysql2 fetch the server's RSA key for caching_sha2_password
+  // over a non-TLS connection. Keep false (and use SSL) for a remote/deployed DB.
+  allowPublicKeyRetrieval: process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL === 'true',
 });
 
 export default pool;
