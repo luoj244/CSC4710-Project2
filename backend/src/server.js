@@ -6,10 +6,17 @@ import { fileURLToPath } from 'node:url';
 import 'dotenv/config';
 
 import healthRouter from './routes/health.js';
+import authRouter from './routes/auth.js';
+import productsRouter from './routes/products.js';
+import requestsRouter from './routes/requests.js';
+import quotesRouter from './routes/quotes.js';
+import dashboardRouter from './routes/dashboard.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 
+// credentials:true is required for the session cookie to cross origins, and it forbids
+// origin '*', so CLIENT_ORIGIN must be the exact frontend URL.
 app.use(cors({ origin: process.env.CLIENT_ORIGIN, credentials: true }));
 app.use(express.json());
 app.use(
@@ -21,23 +28,27 @@ app.use(
   })
 );
 
-// Uploaded project photos
-app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads')));
+// nosniff: browsers must treat these files strictly as the image type they were saved as.
+app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads'), {
+  setHeaders: (res) => res.setHeader('X-Content-Type-Options', 'nosniff'),
+}));
 
-// API routes
+// Uncomment each stub as its route file is written.
 app.use('/api/health', healthRouter);
-// app.use('/api/auth', authRouter);
-// app.use('/api/products', productsRouter);
-// app.use('/api/requests', requestsRouter);
-// app.use('/api/quotes', quotesRouter);
+app.use('/api/auth', authRouter);
+app.use('/api/products', productsRouter);
+app.use('/api/requests', requestsRouter);
+app.use('/api/quotes', quotesRouter);
 // app.use('/api/orders', ordersRouter);
 // app.use('/api/bills', billsRouter);
-// app.use('/api/dashboard', dashboardRouter);
+app.use('/api/dashboard', dashboardRouter);
 
-// Error handler
+// Last in the chain. 4xx errors are expected user mistakes, so only 5xx get logged, and
+// 5xx messages are replaced so SQL or stack details never reach the browser.
 app.use((err, req, res, next) => {
-  console.error(err);
-  res.status(err.status || 500).json({ error: err.message || 'Server error' });
+  const status = err.status || 500;
+  if (status >= 500) console.error(err);
+  res.status(status).json({ error: status >= 500 ? 'Server error' : err.message });
 });
 
 const PORT = process.env.PORT || 5000;
