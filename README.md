@@ -95,14 +95,14 @@ Only the card brand and last four digits are stored. Payments are simulated.
 <!-- Justin: add orders, bills, disputes, payments and queries 6-10 to this list when merged -->
 
 ## 10. Contributions
-**Jordan [LAST NAME]** ([ACCESS ID]), about [HOURS] hours:
+**Jordan Luong** (hp3350), about [HOURS] hours:
 - Authentication (registration, login, sessions, client and admin roles) and the product catalog
 - Project request form: multiple rooms, live square footage, up to 5 photos, request list and detail pages
 - Quotes and negotiation: quote builder with waste allowance and line items, counteroffers, accept, reject and cancel, full quote and message history
 - Dashboard queries 1-5 and the demo data behind them
 - E-R diagram, relational schema, project PDF and README
 
-**Justin [LAST NAME]** ([ACCESS ID]), about [HOURS] hours:
+**Justin Tran** (ho5787), about [HOURS] hours:
 - Orders created from accepted quotes, project completion and material tracking
 - Bills, disputes, revised bills, payments and bill history
 - Dashboard queries 6-10 and the demo data behind them
