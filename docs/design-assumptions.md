@@ -1,10 +1,38 @@
 # Design assumptions and decisions (Part 1)
 
-Schema: [db/schema.sql](../db/schema.sql). The diagram below is a **draft starting point**
-(Mermaid crow's-foot notation). The submitted E-R diagram must use the notation from class
-(arrows / thick lines for key and participation constraints), so redraw it from this.
+Schema: [db/schema.sql](../db/schema.sql).
 
-## Draft E-R diagram
+## E-R diagram
+
+There are two PDF pages in [er/](er/):
+- **[er-overview.pdf](er/er-overview.pdf)**: entities, relationships, constraints and key attributes
+  in large type. This is the one to read first.
+- **[er-diagram.pdf](er/er-diagram.pdf)**: the same diagram with every attribute. It is a vector
+  page, so zoom in to read it.
+
+Both use arrows and thick lines for the constraints: rectangle = entity, diamond = relationship,
+oval = attribute, underline = key, dashed oval = derived, **thick line = total participation**,
+**arrow = key constraint (at most one)**. The diagrams are drawn from `db/schema.sql`; if the schema changes, redraw them.
+
+How the 15 tables map to the diagram:
+- **Foreign keys are relationships, not attributes.** `client_id` in `flooring_request` is the
+  SUBMITS diamond, and so on. Every non-foreign-key column appears as an oval (checked against
+  `schema.sql` by script when the diagram was drawn).
+- `order_room` and `order_material` have no entity of their own. They are the COVERS (ORDERS,
+  REQUEST_ROOM, PRODUCT; attribute `sqft`) and USES (ORDERS, PRODUCT; attributes `estimated_qty`,
+  `actual_qty`, `price_per_sqft`) relationships.
+- `total_sqft` on FLOORING_REQUEST is a derived attribute (the view `v_request_area`).
+- `REQUEST_ROOM`, `REQUEST_PHOTO`, `QUOTE_ITEM`, `BILL_ITEM` and the two message tables depend on
+  their parent but have their own surrogate keys, so they are drawn as ordinary entities with total
+  participation (thick line) in the relationship to the parent.
+- Not expressible in the diagram: at most 5 photos, one open quote per request, one live bill per
+  order, append-only messages (see the assumptions below).
+- `orders.request_id` is a convenience copy: the diagram shows ORDERS reaching its request only
+  through QUOTE (ACCEPTED INTO), since the quote already belongs to one request.
+
+The Mermaid sketch below was the starting point, kept for quick viewing on GitHub.
+
+### Mermaid sketch (superseded)
 
 ```mermaid
 erDiagram
