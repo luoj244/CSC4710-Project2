@@ -1,3 +1,4 @@
+// 401 = not logged in (frontend sends to /login); 403 = logged in but not allowed.
 export function requireLogin(req, res, next) {
   if (!req.session.user) return res.status(401).json({ error: 'Not logged in' });
   next();

@@ -1,1 +1,77 @@
 -- Dashboard SQL queries, labeled Query 1 through Query 10.
+
+-- Query 1: Best customers
+-- Clients with completed projects that were paid in full, ranked by total paid.
+SELECT c.client_id,
+       CONCAT(c.first_name, ' ', c.last_name) AS client,
+       COUNT(DISTINCT o.order_id)             AS paid_projects,
+       SUM(p.amount)                          AS total_paid
+FROM client c
+JOIN orders  o ON o.client_id = c.client_id AND o.status = 'completed'
+JOIN bill    b ON b.order_id  = o.order_id  AND b.status = 'paid'
+JOIN payment p ON p.bill_id   = b.bill_id
+WHERE c.role = 'client'
+GROUP BY c.client_id, c.first_name, c.last_name
+ORDER BY total_paid DESC, paid_projects DESC;
+
+-- Query 2: Window shoppers
+-- Clients who made 3 or more requests but never accepted a quote.
+SELECT c.client_id,
+       CONCAT(c.first_name, ' ', c.last_name) AS client,
+       c.email,
+       COUNT(r.request_id) AS requests_made,
+       MAX(r.created_at)   AS last_request
+FROM client c
+JOIN flooring_request r ON r.client_id = c.client_id
+WHERE c.role = 'client'
+  AND NOT EXISTS (SELECT 1
+                  FROM flooring_request r2
+                  JOIN quote q ON q.request_id = r2.request_id
+                  WHERE r2.client_id = c.client_id AND q.status = 'accepted')
+GROUP BY c.client_id, c.first_name, c.last_name, c.email
+HAVING COUNT(r.request_id) >= 3
+ORDER BY requests_made DESC;
+
+-- Query 3: Month's sales
+-- Quotes accepted during the chosen month (a sale counts in the month the client accepted it). (example month: October 2026; the website passes the chosen month)
+SELECT q.quote_id, q.request_id,
+       CONCAT(c.first_name, ' ', c.last_name) AS client,
+       q.total_price,
+       q.responded_at AS accepted_at
+FROM quote q
+JOIN flooring_request r ON r.request_id = q.request_id
+JOIN client c           ON c.client_id  = r.client_id
+WHERE q.status = 'accepted'
+  AND q.responded_at >= '2026-10-01'
+  AND q.responded_at <  DATE_ADD('2026-10-01', INTERVAL 1 MONTH)
+ORDER BY q.responded_at;
+
+-- Query 4: Registered but inactive
+-- Clients who registered but have never submitted a request.
+SELECT c.client_id,
+       CONCAT(c.first_name, ' ', c.last_name) AS client,
+       c.email, c.phone, c.registered_at
+FROM client c
+LEFT JOIN flooring_request r ON r.client_id = c.client_id
+WHERE c.role = 'client' AND r.request_id IS NULL
+ORDER BY c.registered_at;
+
+-- Query 5: Largest project
+-- Completed project(s) with the greatest total floor area. Ties are all shown.
+SELECT o.order_id,
+       CONCAT(c.first_name, ' ', c.last_name) AS client,
+       o.service_address,
+       SUM(orr.sqft)      AS total_sqft,
+       o.completion_date
+FROM orders o
+JOIN client c       ON c.client_id = o.client_id
+JOIN order_room orr ON orr.order_id = o.order_id
+WHERE o.status = 'completed'
+GROUP BY o.order_id, c.first_name, c.last_name, o.service_address, o.completion_date
+HAVING SUM(orr.sqft) = (SELECT MAX(t.area)
+                        FROM (SELECT SUM(orr2.sqft) AS area
+                              FROM orders o2
+                              JOIN order_room orr2 ON orr2.order_id = o2.order_id
+                              WHERE o2.status = 'completed'
+                              GROUP BY o2.order_id) t)
+ORDER BY o.order_id;
