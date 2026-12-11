@@ -78,7 +78,6 @@ Put each query in `backend/src/queries/dashboard.js` as a named SQL string, expo
 - [x] **README** written. **Still to do: the ZIP** (source without node_modules, `sql.txt`, DB scripts, README)
 - [ ] README contributions section (section 10): **fill in last names, Access IDs and both hours totals; Justin confirms his list**
 - [x] Queries 1-5 are already in `sql.txt`
-- [ ] **Honors (optional):** user's manual (client and Anna), served from the website (e.g. `/manual`)
 
 **Testing and video**
 - [ ] Integration test **together with Justin**: client registers -> request -> quote -> counter -> accept -> order -> complete -> bill -> dispute -> revise -> pay, then every dashboard query

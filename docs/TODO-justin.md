@@ -80,7 +80,6 @@ Put each query in `backend/src/queries/dashboard.js` as a named SQL string, expo
 - [ ] **`sql.txt`**: assemble Jordan's queries 1-5 plus your 6-10, each labeled `-- Query N`
 - [ ] README contributions section, with Jordan: what each of you built, and your combined hours from the hours logs
 - [ ] Review Jordan's project PDF (title page, E-R diagram, relational schema, video URL) before it's submitted
-- [ ] **Honors (optional):** deploy to the internet, and write the developer's manual (architecture, schema, API list, security, extension ideas)
 
 **Testing and video**
 - [ ] Integration test **together with Jordan**: client registers -> request -> quote -> counter -> accept -> order -> complete -> bill -> dispute -> revise -> pay, then every dashboard query
