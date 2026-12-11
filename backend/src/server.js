@@ -11,6 +11,8 @@ import productsRouter from './routes/products.js';
 import requestsRouter from './routes/requests.js';
 import quotesRouter from './routes/quotes.js';
 import dashboardRouter from './routes/dashboard.js';
+import ordersRouter from './routes/orders.js';
+import billsRouter from './routes/bills.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -39,8 +41,8 @@ app.use('/api/auth', authRouter);
 app.use('/api/products', productsRouter);
 app.use('/api/requests', requestsRouter);
 app.use('/api/quotes', quotesRouter);
-// app.use('/api/orders', ordersRouter);
-// app.use('/api/bills', billsRouter);
+app.use('/api/orders', ordersRouter);
+app.use('/api/bills', billsRouter);
 app.use('/api/dashboard', dashboardRouter);
 
 // Last in the chain. 4xx errors are expected user mistakes, so only 5xx get logged, and

@@ -1,8 +1,9 @@
 # Project 2: Flooring Sales and Installation
 
 A website for contractor Anna Johnson. Clients register, request flooring work for one or more rooms
-(with photos), negotiate quotes with Anna, and (once orders and billing are built) pay for finished
-projects. Anna manages the product catalog and watches a dashboard of SQL reports.
+(with photos), negotiate quotes with Anna, track installation orders, dispute bills, and pay for
+finished projects. Anna manages the product catalog, installation progress, material usage,
+billing, and a dashboard of ten SQL reports.
 
 ## 1. Required software
 | Software | Version | Notes |
@@ -62,8 +63,9 @@ cd frontend && npm run dev      # website on http://localhost:5173
 Check the API: http://localhost:5000/api/health should show `"db":"connected"`.
 
 ## 7. Access
-Open **http://localhost:5173**. Anna's pages are under the **Requests** and **Dashboard** menu items;
-a client's are under **My requests** and **New request**.
+Open **http://localhost:5173**. Anna's pages are under the **Requests**, **Orders**,
+**Bills**, and **Dashboard** menu items. A client's pages are under **My requests**,
+**New request**, **My orders**, and **My bills**.
 
 ## 8. Test accounts
 All demo accounts use the password **Admin123!**
@@ -74,12 +76,15 @@ All demo accounts use the password **Admin123!**
 | Client | maya.patel@example.com | two finished and paid projects |
 | Client | carlos.rivera@example.com | a negotiated quote (counteroffer, then revised quote) |
 | Client | devon.brooks@example.com | one open quote waiting for a decision; accept it to see dashboard queries 2 and 3 change |
-| Client | ethan.wright@example.com | one request waiting for Anna's quote, one project in progress |
+| Client | ethan.wright@example.com | one request awaiting a quote, one project in progress, and one promptly paid bill (query 10) |
+| Client | liam.oconnor@example.com | two overdue bills, including one outstanding bill (queries 7, 8 and 9) |
+| Client | sofia.alvarez@example.com | one outstanding overdue bill and one previously overdue bill paid within the grace period (queries 8 and 9) |
 | Client | hannah.kim@example.com | registered, no requests yet (dashboard query 4) |
 | New client | register at `/register` | any card number of 13-19 digits works, e.g. `4111 1111 1111 1111` |
 
 Only the card brand and last four digits are stored. Payments are simulated.
 
+## 9. What the site does
 ## 9. What the site does
 - **Everyone:** browse and filter the product catalog.
 - **Clients:** register, submit a request with several rooms (length x width or total square feet,
@@ -87,12 +92,45 @@ Only the card brand and last four digits are stored. Payments are simulated.
   counter a quote; cancel a request before it is accepted.
 - **Anna:** add, edit and retire products; read every request; reject a request with an explanation;
   build quotes (waste allowance, material per room, labor and other lines, discounts) and send
-  revised quotes; see the Dashboard.
-- **History is never overwritten.** A revised quote is a new version, and negotiation messages cannot
-  be edited or deleted (enforced by the database).
-- **Dashboard** (Anna only): each query is shown with its SQL and live results. Queries 1-5 are in
-  `sql.txt`; change data on the site and press **Run again** to see the result change.
-<!-- Justin: add orders, bills, disputes, payments and queries 6-10 to this list when merged -->
+  revised quotes.
+- **Orders:** accepted quotes automatically create installation orders. Anna can start, complete,
+  or cancel eligible orders, record installation and completion dates, enter completion notes,
+  and record actual material quantities.
+- **Billing:** Anna can generate itemized bills for completed orders using actual material usage
+  and agreed installation charges. Additional charges, discounts, and credits can be included.
+- **Disputes:** clients can dispute their outstanding bills. Anna can respond with an explanation
+  or issue a revised bill with adjusted charges.
+- **Payments:** clients can pay their current outstanding bills using their registered card.
+  Payments are simulated, and duplicate payments are prevented.
+- **Bill history:** clients and Anna can view previous bill versions, itemized charges,
+  dispute messages, payment records, and receipts.
+- **History is never overwritten.** Revised quotes and bills create new versions.
+  Negotiation and billing messages cannot be edited or deleted.
+- **Access control:** clients can only access their own orders and bills.
+  Administrative actions are restricted to Anna.
+- **Dashboard** (Anna only): all ten queries are shown with their SQL and live results.
+  Queries 1-10 are included in `sql.txt`. Change data on the site and press
+  **Run again** to see the result change.
+
+### Dashboard queries
+
+| Query | Description |
+|---|---|
+| 1 | Best customers |
+| 2 | Window shoppers |
+| 3 | Month's sales |
+| 4 | Registered but inactive clients |
+| 5 | Largest completed project |
+| 6 | Total actual material usage by product |
+| 7 | Projects using at least 10% more material than estimated |
+| 8 | Outstanding overdue bills |
+| 9 | Clients with repeated overdue bills |
+| 10 | Clients who pay every current bill within 24 hours |
+
+The seed data provides demonstration records for all ten dashboard queries.
+Overdue bills are measured using calendar days, while prompt payments are measured
+using an exact 24-hour interval. Superseded bill versions are excluded from
+current billing reports.
 
 ## 10. Contributions
 **Jordan Luong** (hp3350), about [HOURS] hours:
@@ -102,11 +140,16 @@ Only the card brand and last four digits are stored. Payments are simulated.
 - Dashboard queries 1-5 and the demo data behind them
 - E-R diagram, relational schema, project PDF and README
 
-**Justin Tran** (ho5787), about [HOURS] hours:
-- Orders created from accepted quotes, project completion and material tracking
-- Bills, disputes, revised bills, payments and bill history
-- Dashboard queries 6-10 and the demo data behind them
-- Assembling sql.txt
+**Justin Tran** (ho5787), about 30 hours:
+- Order management API and frontend pages
+- Installation status management, completion dates, notes, and actual material tracking
+- Itemized bill generation using actual material costs
+- Bill disputes, administrative responses, and revised bill versions
+- Simulated payments, payment receipts, and bill history
+- Client ownership validation and administrative access control
+- Dashboard queries 6-10 and supporting demonstration seed data
+- Backend API testing, frontend workflow testing, and fresh database initialization testing
+- Completing sql.txt and updating README documentation
 
 **Together:**
 - Database schema, design decisions and assumptions (docs/design-assumptions.md)

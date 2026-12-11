@@ -115,4 +115,168 @@ HAVING SUM(orr.sqft) = (SELECT MAX(t.area)
 ORDER BY o.order_id`,
     bind: () => [],
   },
+
+  q6: {
+    title: 'Total material usage',
+    description: 'Total actual material quantity installed for each flooring product across completed projects, including products that have never been installed.',
+    sql: `SELECT p.product_id,
+       p.name AS product,
+       COALESCE(SUM(
+         CASE
+           WHEN o.status = 'completed' THEN om.actual_qty
+           ELSE 0
+         END
+       ), 0) AS total_installed_sqft
+FROM product p
+LEFT JOIN order_material om ON om.product_id = p.product_id
+LEFT JOIN orders o ON o.order_id = om.order_id
+GROUP BY p.product_id, p.name
+ORDER BY total_installed_sqft DESC, p.product_id`,
+    bind: () => [],
+  },
+
+  q7: {
+    title: 'Excess material usage',
+    description: 'Completed projects where actual material usage was at least 10% greater than the estimated quantity.',
+    sql: `SELECT o.order_id,
+       CONCAT(c.first_name, ' ', c.last_name) AS client,
+       p.name AS product,
+       om.estimated_qty AS estimated_sqft,
+       om.actual_qty AS actual_sqft,
+       om.actual_qty - om.estimated_qty AS extra_sqft,
+       ROUND(
+         (om.actual_qty - om.estimated_qty)
+         / om.estimated_qty * 100, 2
+       ) AS percent_over_estimate,
+       ROUND(
+         (om.actual_qty - om.estimated_qty)
+         * om.price_per_sqft, 2
+       ) AS extra_cost
+FROM order_material om
+JOIN orders o ON o.order_id = om.order_id
+JOIN product p ON p.product_id = om.product_id
+JOIN client c ON c.client_id = o.client_id
+WHERE o.status = 'completed'
+  AND om.actual_qty >= om.estimated_qty * 1.10
+ORDER BY percent_over_estimate DESC, o.order_id`,
+    bind: () => [],
+  },
+
+  q8: {
+    title: 'Overdue bills',
+    description: 'Current unpaid or disputed bills that were issued more than seven days ago.',
+    sumColumn: 'amount_due',
+    sql: `SELECT b.bill_id,
+       o.order_id,
+       c.client_id,
+       CONCAT(c.first_name, ' ', c.last_name) AS client,
+       c.email,
+       b.version_no,
+       b.issued_at,
+       b.status,
+       b.amount_due,
+       DATEDIFF(NOW(), b.issued_at) AS days_since_issue,
+       DATEDIFF(NOW(), b.issued_at) - 7 AS days_overdue
+FROM bill b
+JOIN orders o ON o.order_id = b.order_id
+JOIN client c ON c.client_id = o.client_id
+WHERE c.role = 'client'
+  AND b.current_flag = 1
+  AND b.status IN ('unpaid', 'disputed')
+  AND DATEDIFF(NOW(), b.issued_at) > 7
+ORDER BY days_overdue DESC, b.bill_id`,
+    bind: () => [],
+  },
+
+  q9: {
+    title: 'Clients with repeated overdue bills',
+    description: 'Clients with at least two overdue bills who have never paid an overdue bill within seven days after it became overdue.',
+    sql: `SELECT c.client_id,
+       CONCAT(c.first_name, ' ', c.last_name) AS client,
+       c.email,
+       COUNT(b.bill_id) AS overdue_bill_count,
+       SUM(
+         CASE
+           WHEN b.status IN ('unpaid', 'disputed')
+           THEN 1 ELSE 0
+         END
+       ) AS outstanding_overdue_bills,
+       SUM(
+         CASE
+           WHEN b.status IN ('unpaid', 'disputed')
+           THEN b.amount_due ELSE 0
+         END
+       ) AS outstanding_amount
+FROM client c
+JOIN orders o ON o.client_id = c.client_id
+JOIN bill b ON b.order_id = o.order_id
+LEFT JOIN payment p ON p.bill_id = b.bill_id
+WHERE c.role = 'client'
+  AND b.current_flag = 1
+  AND (
+    (
+      b.status IN ('unpaid', 'disputed')
+      AND DATEDIFF(NOW(), b.issued_at) > 7
+    )
+    OR
+    (
+      b.status = 'paid'
+      AND DATEDIFF(p.paid_at, b.issued_at) > 7
+    )
+  )
+  AND NOT EXISTS (
+    SELECT 1
+    FROM orders o2
+    JOIN bill b2 ON b2.order_id = o2.order_id
+    JOIN payment p2 ON p2.bill_id = b2.bill_id
+    WHERE o2.client_id = c.client_id
+      AND b2.current_flag = 1
+      AND b2.status = 'paid'
+      AND DATEDIFF(p2.paid_at, b2.issued_at) > 7
+      AND DATEDIFF(p2.paid_at, b2.issued_at) <= 14
+  )
+GROUP BY c.client_id, c.first_name, c.last_name, c.email
+HAVING COUNT(b.bill_id) >= 2
+ORDER BY overdue_bill_count DESC, c.client_id`,
+    bind: () => [],
+  },
+
+  q10: {
+    title: 'Prompt-paying clients',
+    description: 'Clients who have paid every current bill within 24 hours of issuance and have no outstanding bills.',
+    sql: `SELECT c.client_id,
+       CONCAT(c.first_name, ' ', c.last_name) AS client,
+       c.email,
+       COUNT(b.bill_id) AS paid_bill_count,
+       SUM(p.amount) AS total_paid,
+       ROUND(AVG(
+         TIMESTAMPDIFF(SECOND, b.issued_at, p.paid_at)
+         / 3600.0
+       ), 2) AS average_payment_hours
+FROM client c
+JOIN orders o ON o.client_id = c.client_id
+JOIN bill b ON b.order_id = o.order_id
+JOIN payment p ON p.bill_id = b.bill_id
+WHERE c.role = 'client'
+  AND b.current_flag = 1
+  AND b.status = 'paid'
+  AND NOT EXISTS (
+    SELECT 1
+    FROM orders o2
+    JOIN bill b2 ON b2.order_id = o2.order_id
+    LEFT JOIN payment p2 ON p2.bill_id = b2.bill_id
+    WHERE o2.client_id = c.client_id
+      AND b2.current_flag = 1
+      AND (
+        b2.status <> 'paid'
+        OR p2.payment_id IS NULL
+        OR p2.paid_at > DATE_ADD(b2.issued_at, INTERVAL 24 HOUR)
+        OR p2.paid_at < b2.issued_at
+      )
+  )
+GROUP BY c.client_id, c.first_name, c.last_name, c.email
+HAVING COUNT(b.bill_id) >= 1
+ORDER BY average_payment_hours ASC, c.client_id`,
+    bind: () => [],
+  },
 };

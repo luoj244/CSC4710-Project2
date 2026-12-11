@@ -180,3 +180,855 @@ INSERT INTO payment (bill_id, client_id, amount, card_last4, paid_at) VALUES
 --     orders 1-4, bills 1-3 (see 3a). Clients 6 (Liam) and 7 (Sofia) are yours:
 --     they have no requests yet, so give them whatever chains queries 8-10 need.
 -- ---------------------------------------------------------------------
+
+START TRANSACTION;
+
+-- =====================================================
+-- JUSTIN: Dashboard demonstration data (Queries 6-10)
+-- =====================================================
+
+-- Liam's first project: completed with an overdue bill.
+
+SET @client_id = 6;
+SET @product_id = 1;
+SET @issued_at = DATE_SUB(NOW(), INTERVAL 30 DAY);
+
+-- 1. Create flooring request.
+INSERT INTO flooring_request (
+    client_id, service_address, pref_start_date,
+    pref_end_date, budget, notes, status, created_at
+)
+VALUES (
+    @client_id,
+    '3 Harbor Court, Smyrna, GA 30080',
+    DATE(DATE_SUB(@issued_at, INTERVAL 3 DAY)),
+    DATE(@issued_at),
+    4000,
+    'Demo: hardwood installation for living room.',
+    'accepted',
+    DATE_SUB(@issued_at, INTERVAL 20 DAY)
+);
+
+SET @request_id = LAST_INSERT_ID();
+
+-- 2. Create request room.
+INSERT INTO request_room (
+    request_id, room_type, room_label,
+    length_ft, width_ft, sqft, product_id,
+    current_floor, removal_required, install_pattern
+)
+VALUES (
+    @request_id, 'living_room', 'Living room',
+    20, 15, 300, @product_id,
+    'Carpet', 1, 'straight'
+);
+
+SET @room_id = LAST_INSERT_ID();
+
+-- 3. Create accepted quote.
+INSERT INTO quote (
+    request_id, version_no, waste_pct,
+    material_cost, labor_cost, other_charges,
+    total_price, proposed_start, proposed_end,
+    note, status, quoted_at, responded_at
+)
+VALUES (
+    @request_id, 1, 10,
+    2475, 1155, 0, 3630,
+    DATE(DATE_SUB(@issued_at, INTERVAL 3 DAY)),
+    DATE(@issued_at),
+    'Hardwood materials, removal and installation.',
+    'accepted',
+    DATE_SUB(@issued_at, INTERVAL 18 DAY),
+    DATE_SUB(@issued_at, INTERVAL 17 DAY)
+);
+
+SET @quote_id = LAST_INSERT_ID();
+
+-- 4. Create quote items.
+INSERT INTO quote_item (
+    quote_id, item_type, description,
+    product_id, room_id, quantity, unit_price, amount
+)
+VALUES
+    (@quote_id, 'material', 'Solid Oak Hardwood',
+     @product_id, @room_id, 330, 7.50, 2475),
+
+    (@quote_id, 'labor', 'Hardwood installation labor',
+     NULL, NULL, 300, 3.25, 975),
+
+    (@quote_id, 'removal', 'Carpet removal',
+     NULL, NULL, 300, 0.60, 180);
+
+-- 5. Create negotiation history.
+INSERT INTO negotiation_message (
+    request_id, quote_id, sender_role,
+    msg_type, message, created_at
+)
+VALUES
+    (@request_id, @quote_id, 'anna', 'quote',
+     'Quote includes materials, removal and installation.',
+     DATE_SUB(@issued_at, INTERVAL 18 DAY)),
+
+    (@request_id, @quote_id, 'client', 'acceptance',
+     'I accept this quote.',
+     DATE_SUB(@issued_at, INTERVAL 17 DAY));
+
+-- 6. Create completed order.
+INSERT INTO orders (
+    quote_id, request_id, client_id,
+    service_address, agreed_price,
+    scheduled_start, scheduled_end,
+    actual_install_date, completion_date,
+    completion_notes, status, created_at
+)
+VALUES (
+    @quote_id, @request_id, @client_id,
+    '3 Harbor Court, Smyrna, GA 30080',
+    3630,
+    DATE(DATE_SUB(@issued_at, INTERVAL 3 DAY)),
+    DATE(@issued_at),
+    DATE(DATE_SUB(@issued_at, INTERVAL 3 DAY)),
+    DATE(@issued_at),
+    'Installation completed with additional material usage.',
+    'completed',
+    DATE_SUB(@issued_at, INTERVAL 17 DAY)
+);
+
+SET @order_id = LAST_INSERT_ID();
+
+-- 7. Create order room.
+INSERT INTO order_room (
+    order_id, room_id, product_id, sqft
+)
+VALUES (
+    @order_id, @room_id, @product_id, 300
+);
+
+-- 8. Record actual material usage.
+INSERT INTO order_material (
+    order_id, product_id, estimated_qty,
+    actual_qty, price_per_sqft
+)
+VALUES (
+    @order_id, @product_id, 330, 370, 7.50
+);
+
+-- 9. Create overdue unpaid bill.
+INSERT INTO bill (
+    order_id, version_no, amount_due,
+    status, note, issued_at
+)
+VALUES (
+    @order_id, 1, 3930, 'unpaid',
+    'Final bill includes additional hardwood material.',
+    @issued_at
+);
+
+SET @bill_id = LAST_INSERT_ID();
+
+-- 10. Create itemized bill charges.
+INSERT INTO bill_item (
+    bill_id, item_type, description,
+    quantity, unit_price, amount
+)
+VALUES
+    (@bill_id, 'material', 'Actual hardwood material used',
+     370, 7.50, 2775),
+
+    (@bill_id, 'labor', 'Hardwood installation labor',
+     300, 3.25, 975),
+
+    (@bill_id, 'removal', 'Carpet removal',
+     300, 0.60, 180);
+
+-- =====================================================
+-- Liam's second project: bill paid 20 days after issuance
+-- =====================================================
+
+SET @client_id = 6;
+SET @product_id = 2;
+SET @issued_at = DATE_SUB(NOW(), INTERVAL 45 DAY);
+
+-- 1. Create flooring request.
+INSERT INTO flooring_request (
+    client_id, service_address, pref_start_date,
+    pref_end_date, budget, notes, status, created_at
+)
+VALUES (
+    @client_id,
+    '3 Harbor Court, Smyrna, GA 30080',
+    DATE(DATE_SUB(@issued_at, INTERVAL 3 DAY)),
+    DATE(@issued_at),
+    2000,
+    'Demo: vinyl flooring installation for bedroom.',
+    'accepted',
+    DATE_SUB(@issued_at, INTERVAL 20 DAY)
+);
+
+SET @request_id = LAST_INSERT_ID();
+
+-- 2. Create request room.
+INSERT INTO request_room (
+    request_id, room_type, room_label,
+    length_ft, width_ft, sqft, product_id,
+    current_floor, removal_required, install_pattern
+)
+VALUES (
+    @request_id, 'bedroom', 'Guest bedroom',
+    20, 10, 200, @product_id,
+    'Carpet', 1, 'straight'
+);
+
+SET @room_id = LAST_INSERT_ID();
+
+-- 3. Create accepted quote.
+INSERT INTO quote (
+    request_id, version_no, waste_pct,
+    material_cost, labor_cost, other_charges,
+    total_price, proposed_start, proposed_end,
+    note, status, quoted_at, responded_at
+)
+VALUES (
+    @request_id, 1, 10,
+    935, 1030, 0, 1965,
+    DATE(DATE_SUB(@issued_at, INTERVAL 3 DAY)),
+    DATE(@issued_at),
+    'Vinyl materials, removal and installation.',
+    'accepted',
+    DATE_SUB(@issued_at, INTERVAL 18 DAY),
+    DATE_SUB(@issued_at, INTERVAL 17 DAY)
+);
+
+SET @quote_id = LAST_INSERT_ID();
+
+-- 4. Create quote items.
+INSERT INTO quote_item (
+    quote_id, item_type, description,
+    product_id, room_id, quantity, unit_price, amount
+)
+VALUES
+    (@quote_id, 'material', 'Luxury Vinyl Plank',
+     @product_id, @room_id, 220, 4.25, 935),
+
+    (@quote_id, 'labor', 'Vinyl installation labor',
+     NULL, NULL, 200, 4.40, 880),
+
+    (@quote_id, 'removal', 'Carpet removal',
+     NULL, NULL, 200, 0.75, 150);
+
+-- 5. Create negotiation history.
+INSERT INTO negotiation_message (
+    request_id, quote_id, sender_role,
+    msg_type, message, created_at
+)
+VALUES
+    (@request_id, @quote_id, 'anna', 'quote',
+     'Quote includes vinyl materials and installation.',
+     DATE_SUB(@issued_at, INTERVAL 18 DAY)),
+
+    (@request_id, @quote_id, 'client', 'acceptance',
+     'I accept this quote.',
+     DATE_SUB(@issued_at, INTERVAL 17 DAY));
+
+-- 6. Create completed order.
+INSERT INTO orders (
+    quote_id, request_id, client_id,
+    service_address, agreed_price,
+    scheduled_start, scheduled_end,
+    actual_install_date, completion_date,
+    completion_notes, status, created_at
+)
+VALUES (
+    @quote_id, @request_id, @client_id,
+    '3 Harbor Court, Smyrna, GA 30080',
+    1965,
+    DATE(DATE_SUB(@issued_at, INTERVAL 3 DAY)),
+    DATE(@issued_at),
+    DATE(DATE_SUB(@issued_at, INTERVAL 3 DAY)),
+    DATE(@issued_at),
+    'Installation completed using estimated material quantity.',
+    'completed',
+    DATE_SUB(@issued_at, INTERVAL 17 DAY)
+);
+
+SET @order_id = LAST_INSERT_ID();
+
+-- 7. Create order room.
+INSERT INTO order_room (
+    order_id, room_id, product_id, sqft
+)
+VALUES (
+    @order_id, @room_id, @product_id, 200
+);
+
+-- 8. Record actual material usage.
+INSERT INTO order_material (
+    order_id, product_id, estimated_qty,
+    actual_qty, price_per_sqft
+)
+VALUES (
+    @order_id, @product_id, 220, 220, 4.25
+);
+
+-- 9. Create bill.
+INSERT INTO bill (
+    order_id, version_no, amount_due,
+    status, note, issued_at
+)
+VALUES (
+    @order_id, 1, 1965, 'unpaid',
+    'Final bill matches the accepted quote.',
+    @issued_at
+);
+
+SET @bill_id = LAST_INSERT_ID();
+
+-- 10. Create itemized bill charges.
+INSERT INTO bill_item (
+    bill_id, item_type, description,
+    quantity, unit_price, amount
+)
+VALUES
+    (@bill_id, 'material', 'Actual vinyl material used',
+     220, 4.25, 935),
+
+    (@bill_id, 'labor', 'Vinyl installation labor',
+     200, 4.40, 880),
+
+    (@bill_id, 'removal', 'Carpet removal',
+     200, 0.75, 150);
+
+-- 11. Record payment made 20 days after issuance.
+INSERT INTO payment (
+    bill_id, client_id, amount, card_last4, paid_at
+)
+SELECT
+    @bill_id,
+    client_id,
+    1965,
+    card_last4,
+    DATE_ADD(@issued_at, INTERVAL 20 DAY)
+FROM client
+WHERE client_id = @client_id;
+
+UPDATE bill
+SET status = 'paid'
+WHERE bill_id = @bill_id;
+
+-- =====================================================
+-- Sofia's projects: overdue bill and grace-period payment
+-- =====================================================
+
+SET @client_id = 7;
+SET @product_id = 2;
+SET @issued_at = DATE_SUB(NOW(), INTERVAL 25 DAY);
+
+-- Sofia's first project: outstanding overdue bill.
+
+INSERT INTO flooring_request (
+    client_id, service_address, pref_start_date,
+    pref_end_date, budget, notes, status, created_at
+)
+VALUES (
+    @client_id,
+    '8 Magnolia Lane, Atlanta, GA 30303',
+    DATE(DATE_SUB(@issued_at, INTERVAL 3 DAY)),
+    DATE(@issued_at),
+    2000,
+    'Demo: vinyl flooring installation.',
+    'accepted',
+    DATE_SUB(@issued_at, INTERVAL 20 DAY)
+);
+
+SET @request_id = LAST_INSERT_ID();
+
+INSERT INTO request_room (
+    request_id, room_type, room_label,
+    length_ft, width_ft, sqft, product_id,
+    current_floor, removal_required, install_pattern
+)
+VALUES (
+    @request_id, 'bedroom', 'Bedroom',
+    20, 10, 200, @product_id,
+    'Carpet', 1, 'straight'
+);
+
+SET @room_id = LAST_INSERT_ID();
+
+INSERT INTO quote (
+    request_id, version_no, waste_pct,
+    material_cost, labor_cost, other_charges,
+    total_price, proposed_start, proposed_end,
+    note, status, quoted_at, responded_at
+)
+VALUES (
+    @request_id, 1, 10,
+    935, 1030, 0, 1965,
+    DATE(DATE_SUB(@issued_at, INTERVAL 3 DAY)),
+    DATE(@issued_at),
+    'Vinyl materials and installation.',
+    'accepted',
+    DATE_SUB(@issued_at, INTERVAL 18 DAY),
+    DATE_SUB(@issued_at, INTERVAL 17 DAY)
+);
+
+SET @quote_id = LAST_INSERT_ID();
+
+INSERT INTO quote_item (
+    quote_id, item_type, description,
+    product_id, room_id, quantity, unit_price, amount
+)
+VALUES
+    (@quote_id, 'material', 'Luxury Vinyl Plank',
+     @product_id, @room_id, 220, 4.25, 935),
+    (@quote_id, 'labor', 'Installation labor',
+     NULL, NULL, 200, 4.40, 880),
+    (@quote_id, 'removal', 'Carpet removal',
+     NULL, NULL, 200, 0.75, 150);
+
+INSERT INTO negotiation_message (
+    request_id, quote_id, sender_role,
+    msg_type, message, created_at
+)
+VALUES
+    (@request_id, @quote_id, 'anna', 'quote',
+     'Quote includes materials and installation.',
+     DATE_SUB(@issued_at, INTERVAL 18 DAY)),
+    (@request_id, @quote_id, 'client', 'acceptance',
+     'I accept this quote.',
+     DATE_SUB(@issued_at, INTERVAL 17 DAY));
+
+INSERT INTO orders (
+    quote_id, request_id, client_id,
+    service_address, agreed_price,
+    scheduled_start, scheduled_end,
+    actual_install_date, completion_date,
+    completion_notes, status, created_at
+)
+VALUES (
+    @quote_id, @request_id, @client_id,
+    '8 Magnolia Lane, Atlanta, GA 30303',
+    1965,
+    DATE(DATE_SUB(@issued_at, INTERVAL 3 DAY)),
+    DATE(@issued_at),
+    DATE(DATE_SUB(@issued_at, INTERVAL 3 DAY)),
+    DATE(@issued_at),
+    'Installation completed successfully.',
+    'completed',
+    DATE_SUB(@issued_at, INTERVAL 17 DAY)
+);
+
+SET @order_id = LAST_INSERT_ID();
+
+INSERT INTO order_room (
+    order_id, room_id, product_id, sqft
+)
+VALUES (
+    @order_id, @room_id, @product_id, 200
+);
+
+INSERT INTO order_material (
+    order_id, product_id, estimated_qty,
+    actual_qty, price_per_sqft
+)
+VALUES (
+    @order_id, @product_id, 220, 220, 4.25
+);
+
+INSERT INTO bill (
+    order_id, version_no, amount_due,
+    status, note, issued_at
+)
+VALUES (
+    @order_id, 1, 1965, 'unpaid',
+    'Final bill matches the accepted quote.',
+    @issued_at
+);
+
+SET @bill_id = LAST_INSERT_ID();
+
+INSERT INTO bill_item (
+    bill_id, item_type, description,
+    quantity, unit_price, amount
+)
+VALUES
+    (@bill_id, 'material', 'Actual vinyl material used',
+     220, 4.25, 935),
+    (@bill_id, 'labor', 'Installation labor',
+     200, 4.40, 880),
+    (@bill_id, 'removal', 'Carpet removal',
+     200, 0.75, 150);
+
+-- =====================================================
+-- Sofia's second project: bill paid after 10 days
+-- =====================================================
+
+SET @client_id = 7;
+SET @product_id = 7;
+SET @issued_at = DATE_SUB(NOW(), INTERVAL 40 DAY);
+
+-- 1. Create flooring request.
+INSERT INTO flooring_request (
+    client_id, service_address, pref_start_date,
+    pref_end_date, budget, notes, status, created_at
+)
+VALUES (
+    @client_id,
+    '8 Magnolia Lane, Atlanta, GA 30303',
+    DATE(DATE_SUB(@issued_at, INTERVAL 3 DAY)),
+    DATE(@issued_at),
+    1500,
+    'Demo: laminate flooring installation.',
+    'accepted',
+    DATE_SUB(@issued_at, INTERVAL 20 DAY)
+);
+
+SET @request_id = LAST_INSERT_ID();
+
+-- 2. Create request room.
+INSERT INTO request_room (
+    request_id, room_type, room_label,
+    length_ft, width_ft, sqft, product_id,
+    current_floor, removal_required, install_pattern
+)
+VALUES (
+    @request_id, 'bedroom', 'Guest bedroom',
+    15, 10, 150, @product_id,
+    'Carpet', 1, 'straight'
+);
+
+SET @room_id = LAST_INSERT_ID();
+
+-- 3. Create accepted quote.
+INSERT INTO quote (
+    request_id, version_no, waste_pct,
+    material_cost, labor_cost, other_charges,
+    total_price, proposed_start, proposed_end,
+    note, status, quoted_at, responded_at
+)
+VALUES (
+    @request_id, 1, 10,
+    346.50, 937.50, 0, 1284,
+    DATE(DATE_SUB(@issued_at, INTERVAL 3 DAY)),
+    DATE(@issued_at),
+    'Laminate materials, removal and installation.',
+    'accepted',
+    DATE_SUB(@issued_at, INTERVAL 18 DAY),
+    DATE_SUB(@issued_at, INTERVAL 17 DAY)
+);
+
+SET @quote_id = LAST_INSERT_ID();
+
+-- 4. Create quote items.
+INSERT INTO quote_item (
+    quote_id, item_type, description,
+    product_id, room_id, quantity, unit_price, amount
+)
+VALUES
+    (@quote_id, 'material', 'Laminate Harvest Oak',
+     @product_id, @room_id, 165, 2.10, 346.50),
+
+    (@quote_id, 'labor', 'Installation labor',
+     NULL, NULL, 150, 5.50, 825),
+
+    (@quote_id, 'removal', 'Carpet removal',
+     NULL, NULL, 150, 0.75, 112.50);
+
+-- 5. Create negotiation history.
+INSERT INTO negotiation_message (
+    request_id, quote_id, sender_role,
+    msg_type, message, created_at
+)
+VALUES
+    (@request_id, @quote_id, 'anna', 'quote',
+     'Quote includes laminate materials and installation.',
+     DATE_SUB(@issued_at, INTERVAL 18 DAY)),
+
+    (@request_id, @quote_id, 'client', 'acceptance',
+     'I accept this quote.',
+     DATE_SUB(@issued_at, INTERVAL 17 DAY));
+
+-- 6. Create completed order.
+INSERT INTO orders (
+    quote_id, request_id, client_id,
+    service_address, agreed_price,
+    scheduled_start, scheduled_end,
+    actual_install_date, completion_date,
+    completion_notes, status, created_at
+)
+VALUES (
+    @quote_id, @request_id, @client_id,
+    '8 Magnolia Lane, Atlanta, GA 30303',
+    1284,
+    DATE(DATE_SUB(@issued_at, INTERVAL 3 DAY)),
+    DATE(@issued_at),
+    DATE(DATE_SUB(@issued_at, INTERVAL 3 DAY)),
+    DATE(@issued_at),
+    'Installation completed successfully.',
+    'completed',
+    DATE_SUB(@issued_at, INTERVAL 17 DAY)
+);
+
+SET @order_id = LAST_INSERT_ID();
+
+-- 7. Create order room.
+INSERT INTO order_room (
+    order_id, room_id, product_id, sqft
+)
+VALUES (
+    @order_id, @room_id, @product_id, 150
+);
+
+-- 8. Record actual material usage.
+INSERT INTO order_material (
+    order_id, product_id, estimated_qty,
+    actual_qty, price_per_sqft
+)
+VALUES (
+    @order_id, @product_id, 165, 165, 2.10
+);
+
+-- 9. Create bill.
+INSERT INTO bill (
+    order_id, version_no, amount_due,
+    status, note, issued_at
+)
+VALUES (
+    @order_id, 1, 1284, 'unpaid',
+    'Final bill matches the accepted quote.',
+    @issued_at
+);
+
+SET @bill_id = LAST_INSERT_ID();
+
+-- 10. Create itemized bill charges.
+INSERT INTO bill_item (
+    bill_id, item_type, description,
+    quantity, unit_price, amount
+)
+VALUES
+    (@bill_id, 'material', 'Actual laminate material used',
+     165, 2.10, 346.50),
+
+    (@bill_id, 'labor', 'Installation labor',
+     150, 5.50, 825),
+
+    (@bill_id, 'removal', 'Carpet removal',
+     150, 0.75, 112.50);
+
+-- 11. Record payment made 10 days after issuance.
+INSERT INTO payment (
+    bill_id, client_id, amount, card_last4, paid_at
+)
+SELECT
+    @bill_id,
+    client_id,
+    1284,
+    card_last4,
+    DATE_ADD(@issued_at, INTERVAL 10 DAY)
+FROM client
+WHERE client_id = @client_id;
+
+UPDATE bill
+SET status = 'paid'
+WHERE bill_id = @bill_id;
+
+COMMIT;
+
+START TRANSACTION;
+
+-- Q10 demonstration: Ethan Wright pays within 24 hours.
+
+SET @client_id = 8;
+SET @product_id = 4;
+SET @issued_at = DATE_SUB(NOW(), INTERVAL 2 DAY);
+SET @start_date = DATE(DATE_SUB(@issued_at, INTERVAL 1 DAY));
+SET @end_date = DATE(@issued_at);
+SET @address = '9 Lakeview Drive, Marietta, GA 30060';
+
+-- 1. Flooring request
+
+INSERT INTO flooring_request (
+    client_id, service_address,
+    pref_start_date, pref_end_date,
+    budget, notes, status, created_at
+)
+VALUES (
+    @client_id, @address,
+    @start_date, @end_date,
+    1200, 'Bathroom tile replacement.',
+    'accepted',
+    DATE_SUB(@issued_at, INTERVAL 5 DAY)
+);
+
+SET @request_id = LAST_INSERT_ID();
+
+-- 2. Request room
+
+INSERT INTO request_room (
+    request_id, room_type, room_label,
+    length_ft, width_ft, sqft,
+    product_id, current_floor,
+    removal_required, install_pattern
+)
+VALUES (
+    @request_id, 'bathroom', 'Guest bathroom',
+    10, 10, 100,
+    @product_id, 'Old tile',
+    1, 'straight'
+);
+
+SET @room_id = LAST_INSERT_ID();
+
+-- 3. Accepted quote
+
+INSERT INTO quote (
+    request_id, version_no, waste_pct,
+    material_cost, labor_cost, other_charges,
+    total_price, proposed_start, proposed_end,
+    note, status, quoted_at, responded_at
+)
+VALUES (
+    @request_id, 1, 10,
+    302.50, 625.00, 0,
+    927.50, @start_date, @end_date,
+    'Ceramic tile installation and old floor removal.',
+    'accepted',
+    DATE_SUB(@issued_at, INTERVAL 4 DAY),
+    DATE_SUB(@issued_at, INTERVAL 3 DAY)
+);
+
+SET @quote_id = LAST_INSERT_ID();
+
+-- 4. Quote items
+
+INSERT INTO quote_item (
+    quote_id, item_type, description,
+    product_id, room_id,
+    quantity, unit_price, amount
+)
+VALUES
+    (@quote_id, 'material',
+     'Ceramic Tile 12x12 including 10% waste',
+     @product_id, @room_id, 110, 2.75, 302.50),
+
+    (@quote_id, 'labor',
+     'Tile installation labor',
+     NULL, @room_id, 100, 5.50, 550.00),
+
+    (@quote_id, 'removal',
+     'Old floor removal',
+     NULL, @room_id, 100, 0.75, 75.00);
+
+-- 5. Negotiation history
+
+INSERT INTO negotiation_message (
+    request_id, quote_id, sender_role,
+    msg_type, message, created_at
+)
+VALUES
+    (@request_id, @quote_id, 'anna',
+     'quote', 'Bathroom installation quote.',
+     DATE_SUB(@issued_at, INTERVAL 4 DAY)),
+
+    (@request_id, @quote_id, 'client',
+     'acceptance', 'I accept this quote.',
+     DATE_SUB(@issued_at, INTERVAL 3 DAY));
+
+-- 6. Completed order
+
+INSERT INTO orders (
+    quote_id, request_id, client_id,
+    service_address, agreed_price,
+    scheduled_start, scheduled_end,
+    actual_install_date, completion_date,
+    completion_notes, status, created_at
+)
+VALUES (
+    @quote_id, @request_id, @client_id,
+    @address, 927.50,
+    @start_date, @end_date,
+    @start_date, @end_date,
+    'Installation completed with no additional material required.',
+    'completed',
+    DATE_SUB(@issued_at, INTERVAL 3 DAY)
+);
+
+SET @order_id = LAST_INSERT_ID();
+
+-- 7. Order room
+
+INSERT INTO order_room (
+    order_id, room_id, product_id, sqft
+)
+VALUES (
+    @order_id, @room_id, @product_id, 100
+);
+
+-- 8. Actual material usage
+
+INSERT INTO order_material (
+    order_id, product_id,
+    estimated_qty, actual_qty, price_per_sqft
+)
+VALUES (
+    @order_id, @product_id, 110, 110, 2.75
+);
+
+-- 9. Final bill
+
+INSERT INTO bill (
+    order_id, version_no, amount_due,
+    status, note, issued_at
+)
+VALUES (
+    @order_id, 1, 927.50,
+    'unpaid',
+    'Final bill matches the accepted quote.',
+    @issued_at
+);
+
+SET @bill_id = LAST_INSERT_ID();
+
+-- 10. Itemized bill charges
+
+INSERT INTO bill_item (
+    bill_id, item_type, description,
+    quantity, unit_price, amount
+)
+VALUES
+    (@bill_id, 'material',
+     'Actual ceramic tile material used',
+     110, 2.75, 302.50),
+
+    (@bill_id, 'labor',
+     'Tile installation labor',
+     100, 5.50, 550.00),
+
+    (@bill_id, 'removal',
+     'Old floor removal',
+     100, 0.75, 75.00);
+
+-- 11. Payment made two hours after issuance
+
+INSERT INTO payment (
+    bill_id, client_id, amount,
+    card_last4, paid_at
+)
+SELECT
+    @bill_id,
+    client_id,
+    927.50,
+    card_last4,
+    DATE_ADD(@issued_at, INTERVAL 2 HOUR)
+FROM client
+WHERE client_id = @client_id;
+
+-- 12. Mark bill as paid
+
+UPDATE bill
+SET status = 'paid'
+WHERE bill_id = @bill_id;
+
+COMMIT;

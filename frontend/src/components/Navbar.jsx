@@ -17,18 +17,22 @@ export default function Navbar() {
       <div className="nav-links">
         <Link to="/products">Products</Link>
 
-        {/* client links (My Requests, My Orders, My Bills ...) go here */}
+        {/* Client links */}
         {user?.role === 'client' && (
           <>
             <Link to="/requests">My requests</Link>
             <Link to="/requests/new">New request</Link>
+            <Link to="/orders">My orders</Link>
+            <Link to="/bills">My bills</Link>
           </>
         )}
 
-        {/* admin links (Requests, Orders, Bills, Dashboard ...) go here */}
+        {/* Admin links */}
         {user?.role === 'admin' && (
           <>
             <Link to="/requests">Requests</Link>
+            <Link to="/orders">Orders</Link>
+            <Link to="/bills">Bills</Link>
             <Link to="/admin/dashboard">Dashboard</Link>
           </>
         )}
