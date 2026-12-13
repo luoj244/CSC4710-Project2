@@ -85,7 +85,6 @@ All demo accounts use the password **Admin123!**
 Only the card brand and last four digits are stored. Payments are simulated.
 
 ## 9. What the site does
-## 9. What the site does
 - **Everyone:** browse and filter the product catalog.
 - **Clients:** register, submit a request with several rooms (length x width or total square feet,
   desired product, removal, pattern) and up to 5 photos; follow Anna's quotes; accept, reject or
@@ -133,14 +132,14 @@ using an exact 24-hour interval. Superseded bill versions are excluded from
 current billing reports.
 
 ## 10. Contributions
-**Jordan Luong** (hp3350), about [HOURS] hours:
+**Jordan Luong** (hp3350), about 32 hours:
 - Authentication (registration, login, sessions, client and admin roles) and the product catalog
 - Project request form: multiple rooms, live square footage, up to 5 photos, request list and detail pages
 - Quotes and negotiation: quote builder with waste allowance and line items, counteroffers, accept, reject and cancel, full quote and message history
 - Dashboard queries 1-5 and the demo data behind them
 - E-R diagram, relational schema, project PDF and README
 
-**Justin Tran** (ho5787), about 30 hours:
+**Justin Tran** (ho5787), about 32 hours:
 - Order management API and frontend pages
 - Installation status management, completion dates, notes, and actual material tracking
 - Itemized bill generation using actual material costs
@@ -151,6 +150,6 @@ current billing reports.
 - Backend API testing, frontend workflow testing, and fresh database initialization testing
 - Completing sql.txt and updating README documentation
 
-**Together:**
+**Together**, about 5 hours working together:
 - Database schema, design decisions and assumptions (docs/design-assumptions.md)
 - Integration testing of the full flow and the demo video
